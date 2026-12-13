@@ -21,6 +21,12 @@ Comfortable on the laptop, but too large on the Mac?
   to restore its normal layout. Choose option 1 to use the normal desktop
   on future starts too. Temporary mode stays selected between sessions.
 
+Want to fill the receiving screen?
+  Choose 6 and use full screen with scaling on in Mac Screen Sharing.
+  Fit starts at 1920x1200 unless the viewer requests another size. It
+  restores the laptop after the last viewer leaves. If borders remain,
+  match the fallback to the usable aspect ratio of the receiving screen.
+
 Only want to change the view on the Mac?
   Use Screen Sharing's View menu to turn scaling on or off. Viewer scaling
   fits the existing image; it does not change Linux settings or add detail.

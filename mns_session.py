@@ -62,6 +62,26 @@ async def wait_until(predicate, child, stopping, timeout):
     raise Error('A screen-sharing component did not become ready.')
 
 
+class ViewerSize:
+    """Coalesce bursts of authenticated WayVNC events between guard checks."""
+    def __init__(self, fallback):
+        self.fallback = fallback
+        self.target = None
+
+    async def listen(self, stream):
+        while line := await stream.readline():
+            match = re.fullmatch(rb'MNS-FIT ([0-9]{1,4}) ([0-9]{1,4})\n', line)
+            if not match:
+                continue
+            width, height = map(int, match.groups())
+            if (width, height) == (0, 0):
+                self.target = None
+            elif (width, height) == (1, 1):
+                self.target = self.fallback
+            elif 320 <= width <= 8192 and 200 <= height <= 8192:
+                self.target = [width, height]
+
+
 async def serve(paths):
     stopping = asyncio.Event()
     loop = asyncio.get_running_loop()
@@ -74,6 +94,9 @@ async def serve(paths):
         session_environment(paths)
         recover(paths)
         config = settings(paths)
+        viewer = ViewerSize(config['virtual']) if config.get('fit') else None
+        if viewer:
+            config = dict(config, virtual=None)
         secret = password(paths)
         verify_hooks(paths)
         for file in ('bin/wayvnc', 'bin/wayvncctl', 'lib/libneatvnc.so.1'):
@@ -102,9 +125,13 @@ async def serve(paths):
             *keyboard.config_lines(), '']))
         environment = dict(os.environ, NVNC_APPLE_CLIPBOARD='1', LD_LIBRARY_PATH=str(ROOT / 'lib'))
         environment.pop('NOTIFY_SOCKET', None)
-        server = await asyncio.create_subprocess_exec(str(ROOT / 'bin/wayvnc'), '-r', '-R',
+        environment.pop('MNS_FIT', None)
+        if viewer:
+            environment['MNS_FIT'] = '1'
+        server = await asyncio.create_subprocess_exec(str(ROOT / 'bin/wayvnc'), '-r', *([] if viewer else ['-R']),
                     '-C', str(paths.runtime / 'wayvnc.conf'), '-S', str(control),
-                    '-o', config['output'], '-n', config['name'], '-L', 'warning', env=environment)
+                    '-o', config['output'], '-n', config['name'], '-L', 'warning', env=environment,
+                    stdout=asyncio.subprocess.PIPE if viewer else None)
         def server_ready():
             return control.is_socket() and run(ROOT / 'bin/wayvncctl', '-S', control, 'version', check=False, timeout=2).returncode == 0
         await wait_until(server_ready, server, stopping, 10)
@@ -121,12 +148,17 @@ async def serve(paths):
         discovery = await asyncio.create_subprocess_exec('/usr/bin/python3', str(ROOT / 'mns_discovery.py'), env=environment)
         await wait_until(lambda: (paths.runtime / 'discovery-ready').is_file(), discovery, stopping, 12)
         resolve_network(config, address)
-        write_json(paths.runtime / 'ready.json', {'address': address, 'port': config['port'],
-                   'hostname': config['hostname'], 'output': config['output'], 'virtual': config['virtual']})
+        def report_size():
+            ready = {key: config[key] for key in ('port', 'hostname', 'output', 'virtual')}
+            if viewer:
+                ready.update(fit=True, fallback=viewer.fallback)
+            write_json(paths.runtime / 'ready.json', dict(ready, address=address))
+        report_size()
         notify('READY=1\nSTATUS=Sharing on the selected private LAN; native VNC transport is unencrypted.')
         print(f'Sharing ready: {config["hostname"]}:{config["port"]}; transport is unencrypted.', flush=True)
         version = (ROOT / 'VERSION').read_text()
-        def check_state():
+        def check_state(target):
+            nonlocal before
             try:
                 if not (ROOT / 'VERSION').exists() or (ROOT / 'VERSION').read_text() != version:
                     print('Package changed; sharing stopped. Run start after the upgrade.', flush=True)
@@ -134,6 +166,12 @@ async def serve(paths):
                 resolve_network(config, address)
                 verify_hooks(paths)
                 desktop.guard(config)
+                if viewer and target != config['virtual']:
+                    before = desktop.fit_display(before, config, control, target)
+                    config['virtual'] = target
+                    desktop.guard(config)
+                    report_size()
+                    print('Viewer display:', target or 'physical', flush=True)
                 keyboard.sync()
             except (Error, OSError, ValueError, subprocess.SubprocessError) as error:
                 print(str(error), flush=True)
@@ -141,16 +179,29 @@ async def serve(paths):
             return True
 
         async def guard():
-            while await asyncio.to_thread(check_state):
+            while True:
+                # Never race compositor recovery against an in-flight mode change.
+                check = asyncio.create_task(asyncio.to_thread(check_state, viewer.target if viewer else None))
+                try:
+                    if not await asyncio.shield(check):
+                        return
+                except asyncio.CancelledError:
+                    await check
+                    raise
                 await asyncio.sleep(1)
 
         watches = [asyncio.create_task(server.wait()), asyncio.create_task(discovery.wait()),
                    asyncio.create_task(stopping.wait()), asyncio.create_task(guard())]
+        if viewer:
+            watches.append(asyncio.create_task(viewer.listen(server.stdout)))
         done, _ = await asyncio.wait(watches, return_when=asyncio.FIRST_COMPLETED)
         if watches[0] in done and not stopping.is_set():
             raise Error('The private VNC server exited.')
         if watches[1] in done:
             print('Discovery or network changed; sharing stopped. Run start to retry.', flush=True)
+        if viewer and watches[4] in done and not stopping.is_set():
+            watches[4].result()
+            raise Error('Viewer resize channel closed.')
         if watches[3] in done:
             watches[3].result()
         return 0

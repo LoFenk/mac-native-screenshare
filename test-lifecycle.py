@@ -40,7 +40,7 @@ class Workspace(unittest.TestCase):
         self.env = {'HYPRLAND_INSTANCE_SIGNATURE': 'test-instance', 'WAYLAND_DISPLAY': 'wayland-test'}
 
     def configure(self, interactive=False, **options):
-        args = argparse.Namespace(interface='eth0', output='eDP-1', port=None, virtual=None,
+        args = argparse.Namespace(interface='eth0', output='eDP-1', port=None, virtual=None, fit=None,
                                   physical=False, name=None, accept_unencrypted=True, skip_firewall=False)
         vars(args).update(options)
         with patch.object(cli, 'stopped'), patch.object(cli, 'session_environment'), \
@@ -67,7 +67,33 @@ class Workspace(unittest.TestCase):
         connection.bind(str(path))
 
 
+class ViewerTests(unittest.IsolatedAsyncioTestCase):
+    async def test_fit_events(self):
+        viewer = session.ViewerSize([1920, 1200])
+        async def receive(data):
+            stream = asyncio.StreamReader()
+            stream.feed_data(data)
+            stream.feed_eof()
+            await viewer.listen(stream)
+            return viewer.target
+        self.assertEqual(await receive(b'MNS-FIT 1 1\n'), [1920, 1200])
+        self.assertEqual(await receive(b'MNS-FIT 1280 800\nMNS-FIT 2560 1600\n'), [2560, 1600])
+        self.assertEqual(await receive(b'MNS-FIT 9000 700\nMNS-FIT 100 100\n'), [2560, 1600])
+        self.assertIsNone(await receive(b'MNS-FIT 0 0\n'))
+
+
 class ConfigurationTests(Workspace):
+    def test_fit_fallback_and_physical(self):
+        self.configure(fit='1920x1200')
+        self.configure()
+        config = common.settings(self.paths)
+        self.assertTrue(config['fit'])
+        self.assertEqual(config['virtual'], [1920, 1200])
+        with self.assertRaises(common.Error):
+            common.validate_settings(dict(config, virtual=None))
+        self.configure(physical=True)
+        self.assertFalse(common.settings(self.paths)['fit'])
+
     def test_setup_then_remove_preserves_personal_config_exactly(self):
         self.configure()
         desktop.verify_hooks(self.paths)
@@ -121,7 +147,7 @@ class ConfigurationTests(Workspace):
             calls += 1
             if calls == 2:
                 raise common.Error('Simulated invalid generated hook')
-        args = argparse.Namespace(interface='eth0', output='eDP-1', port=None, virtual=None, physical=False, name=None, accept_unencrypted=True, skip_firewall=False)
+        args = argparse.Namespace(interface='eth0', output='eDP-1', port=None, virtual=None, fit=None, physical=False, name=None, accept_unencrypted=True, skip_firewall=False)
         with patch.object(cli, 'stopped'), patch.object(cli, 'session_environment'), \
              patch.object(cli, 'networks', return_value=[{k: CONFIG[k] for k in ('interface', 'connection', 'address', 'subnet')}]), \
              patch.object(cli.Desktop, 'reload', reload), patch.object(cli.Desktop, 'query', return_value=[MONITOR]), \
@@ -434,6 +460,12 @@ class DisplayMenuTests(Workspace):
         self.assertEqual(self.paths.hypr.read_bytes(), self.hypr)
         self.assertFalse(any(call.args[0] in ('enable', 'disable') for call in self.control.call_args_list))
 
+    def test_fit_and_fixed_with_same_dimensions_are_distinct(self):
+        cli.change_display(self.paths, [1920, 1200], fit=True)
+        self.assertTrue(common.settings(self.paths)['fit'])
+        cli.change_display(self.paths, [1920, 1200])
+        self.assertFalse(common.settings(self.paths)['fit'])
+
     def test_stopped_toggle_saves_only_display_choice_and_preserves_user_files(self):
         result = cli.change_display(self.paths, [2560, 1600])
         self.assertIn('saved', result)
@@ -612,6 +644,13 @@ class DisplayTests(Workspace):
                     control.assert_called_once_with(common.ROOT / 'bin/wayvncctl', '-S', self.paths.runtime / 'wayvnc.sock', 'output-set', desktop.VIRTUAL)
                     panel['mirrorOf'] = desktop.VIRTUAL
                     instance.guard(config)
+                    monitors[1]['id'] = 7
+                    panel['mirrorOf'] = '7'
+                    instance.guard(config)
+                    panel['mirrorOf'] = '8'
+                    with self.assertRaises(common.Error):
+                        instance.guard(config)
+                    panel['mirrorOf'] = '7'
                     instance.restore()
                     instance.restore()  # Recovery is also safe to retry.
 

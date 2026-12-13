@@ -9,6 +9,14 @@ import time
 from mns_common import Error, ROOT, atomic_write, identifier, read_private, run, write_json
 
 VIRTUAL = 'MAC-NATIVE-SHARE'
+# A mirror is one logical desktop. Omarchy 4.6 would otherwise move its
+# workspaces to a second numbered block during hotplug and config reload.
+# The ordinary reload in restore() reinstates Omarchy's original handlers.
+MIRROR_WORKSPACES = '''if o and o.workspaces and o.workspaces.reconcile then
+  o.workspaces.reconcile = function() end
+  o.workspaces.workspace_id = function(_, slot) return slot end
+end
+'''
 ANCHOR = 'require("default.hypr.omarchy")'
 
 
@@ -141,6 +149,7 @@ class Desktop:
                 raise Error('The add-on virtual output name is already in use.')
             before['created'] = True
             write_json(self.paths.journal, before)
+            self.evaluate(MIRROR_WORKSPACES)
             self.rule(config['output'], self.mode(monitor), scale=monitor['scale'])
             if self.call('output', 'create', 'headless', VIRTUAL) != 'ok':
                 raise Error('Could not create the virtual output.')
@@ -159,13 +168,7 @@ class Desktop:
     def activate_virtual(self, before, control):
         if not before['virtual']:
             return
-        width, height = before['virtual']
-        output = before['output']
-        mode = self.mode(before['monitor'])
-        # The tail hook reapplies only these runtime rules on config reload.
-        script = (self.rule_code(VIRTUAL, f'{width}x{height}@60') + '\n' +
-                  self.rule_code(output, mode, mirror=VIRTUAL, scale=before['monitor']['scale']) + '\n')
-        atomic_write(self.paths.runtime / 'display.lua', script)
+        self.write_display_rules(before, before['virtual'])
         run(ROOT / 'bin/wayvncctl', '-S', control, 'output-set', VIRTUAL)
         self.reload()
         time.sleep(.3)
@@ -174,7 +177,38 @@ class Desktop:
             self.evaluate('hl.dispatch(hl.dsp.focus({workspace=' + json.dumps(str(before['workspace'])) + '}))')
         workspaces = self.query('workspaces')
         if not all(w['monitor'] == VIRTUAL for w in workspaces) or not set(before['workspaces']).issubset({w['id'] for w in workspaces}):
-            raise Error('Virtual display workspace migration was incomplete.')
+            layout = [(w['id'], w['monitor'], w.get('windows')) for w in workspaces]
+            raise Error(f"Virtual display workspace migration was incomplete. Expected {before['workspaces']}, got {layout}.")
+
+    def write_display_rules(self, before, size):
+        width, height = size
+        output = before['output']
+        mode = self.mode(before['monitor'])
+        # The tail hook reapplies only these runtime rules on config reload.
+        script = (MIRROR_WORKSPACES + self.rule_code(VIRTUAL, f'{width}x{height}@60') + '\n' +
+                  self.rule_code(output, mode, mirror=VIRTUAL, scale=before['monitor']['scale']) + '\n')
+        atomic_write(self.paths.runtime / 'display.lua', script)
+
+    def fit_display(self, before, config, control, size):
+        if size is None:
+            # A mirrored panel isn't advertised to Wayland clients. Unmirror
+            # it before moving capture back, then remove the virtual output.
+            panel = before['monitor']
+            self.rule(config['output'], self.mode(panel), scale=panel['scale'])
+            time.sleep(.3)
+            run(ROOT / 'bin/wayvncctl', '-S', control, 'output-set', config['output'])
+            self.restore()
+            return self.begin(dict(config, virtual=None))
+        if not before['virtual']:
+            before = self.begin(dict(config, virtual=size))
+            self.activate_virtual(before, control)
+        else:
+            self.write_display_rules(before, size)
+            self.rule(VIRTUAL, f'{size[0]}x{size[1]}@60')
+            time.sleep(.3)
+            before['virtual'] = size
+            write_json(self.paths.journal, before)
+        return before
 
     def guard(self, config):
         monitors = self.query('monitors all')
@@ -185,7 +219,11 @@ class Desktop:
         if config['virtual']:
             virtual = next(m for m in monitors if m['name'] == VIRTUAL)
             physical = next(m for m in monitors if m['name'] == config['output'])
-            if (virtual['width'], virtual['height'], virtual['scale'], virtual['x'], virtual['y']) != (*config['virtual'], 1, 0, 0) or physical.get('mirrorOf') != VIRTUAL:
+            # Hyprland 0.57 reports the target monitor ID as a string.
+            targets = {VIRTUAL}
+            if 'id' in virtual:
+                targets.add(str(virtual['id']))
+            if (virtual['width'], virtual['height'], virtual['scale'], virtual['x'], virtual['y']) != (*config['virtual'], 1, 0, 0) or str(physical.get('mirrorOf')) not in targets:
                 raise Error('Virtual display configuration changed. Sharing has stopped.')
         else:
             self.physical(config['output'])
@@ -209,7 +247,11 @@ class Desktop:
         for name in ('keyboard', 'display.lua'):
             (self.paths.runtime / name).unlink(missing_ok=True)
         if same_session:
-            active_workspace = self.query('activeworkspace')['id']
+            # Focus can be transiently absent during interrupted hotplug.
+            try:
+                active_workspace = self.query('activeworkspace')['id']
+            except (json.JSONDecodeError, KeyError):
+                active_workspace = before.get('workspace', 0)
             monitors = self.query('monitors all')
             if before['created'] and any(m['name'] == VIRTUAL for m in monitors):
                 if not any(m['name'] == before['output'] for m in monitors):

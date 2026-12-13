@@ -122,6 +122,8 @@ def validate_settings(data):
     if not isinstance(data['name'], str) or not 1 <= len(data['name'].encode()) <= 63 or any(ord(c) < 32 for c in data['name']):
         raise Error('Discovery name must be 1–63 UTF-8 bytes without control characters.')
     size = data.get('virtual')
+    if type(data.get('fit', False)) is not bool or (data.get('fit') and not size):
+        raise Error('Fit mode requires a virtual fallback resolution.')
     if size is not None and (not isinstance(size, list) or len(size) != 2 or
                             any(type(n) is not int for n in size) or
                             not 320 <= size[0] <= 8192 or not 200 <= size[1] <= 8192):

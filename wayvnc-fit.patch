@@ -1,0 +1,54 @@
+--- a/src/main.c
++++ b/src/main.c
+@@ -876,6 +876,13 @@
+ }
+ 
+ // TODO: Turn this into an image source method?
++// Only the supervisor owns the Hyprland display rules. Send it authenticated
++// viewer events on its private stdout pipe, never apply a physical mode here.
++static bool fit_event(unsigned width, unsigned height)
++{
++	return printf("MNS-FIT %u %u\n", width, height) > 0 && fflush(stdout) == 0;
++}
++
+ static bool on_client_resize(struct nvnc_client* nvnc_client,
+ 		const struct nvnc_desktop_layout* layout)
+ {
+@@ -887,6 +894,19 @@
+ 
+ 	if (self->master_layout_client && self->master_layout_client != client)
+ 		return false;
++
++	if (getenv("MNS_FIT")) {
++		if (nvnc_desktop_layout_get_display_count(layout) != 1 ||
++				nvnc_desktop_layout_get_display_x_pos(layout, 0) ||
++				nvnc_desktop_layout_get_display_y_pos(layout, 0))
++			return false;
++		unsigned w = nvnc_desktop_layout_get_display_width(layout, 0);
++		unsigned h = nvnc_desktop_layout_get_display_height(layout, 0);
++		if (w < 320 || h < 200 || w > 8192 || h > 8192 || !fit_event(w, h))
++			return false;
++		self->master_layout_client = client;
++		return true;
++	}
+ 
+ 	if (image_source_is_desktop(self->image_source))
+ 		return handle_client_resize_desktop(self, client, layout);
+@@ -1777,6 +1797,8 @@
+ 		self->seat->occupancy--;
+ 
+ 	wayvnc->nr_clients--;
++	if (!wayvnc->nr_clients && getenv("MNS_FIT"))
++		fit_event(0, 0);
+ 	nvnc_log(NVNC_LOG_DEBUG, "Client disconnected, new client count: %d",
+ 			wayvnc->nr_clients);
+ 
+@@ -1828,6 +1850,8 @@
+ 	nvnc_client_set_userdata(client, wayvnc_client, client_destroy);
+ 
+ 	if (self->nr_clients++ == 0 && wayland) {
++		if (getenv("MNS_FIT"))
++			fit_event(1, 1);
+ 		handle_first_client(self);
+ 	}
+ 	nvnc_log(NVNC_LOG_DEBUG, "Client connected, new client count: %d",

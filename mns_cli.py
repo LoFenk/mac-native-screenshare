@@ -91,17 +91,20 @@ def configure(paths, args):
         output = choose([m['name'] for m in monitors], 'display')
     desktop.physical(output)
     virtual = old['virtual'] if old else None
-    if args.virtual:
-        match = re.fullmatch(r'(\d+)x(\d+)', args.virtual)
+    fit = bool(old and old.get('fit'))
+    if args.virtual or args.fit:
+        fit = bool(args.fit)
+        match = re.fullmatch(r'(\d+)x(\d+)', args.fit or args.virtual)
         if not match:
             raise Error('Use --virtual WIDTHxHEIGHT, for example 1920x1200.')
         virtual = list(map(int, match.groups()))
     if args.physical:
+        fit = False
         virtual = None
     name = args.name or (old and old['name']) or ('Mac Screenshare - ' + socket.gethostname().split('.')[0])[:63]
     config = validate_settings({'schema': SCHEMA, **network, 'output': output,
               'port': args.port if args.port is not None else old['port'] if old else 5900,
-              'virtual': virtual, 'name': name,
+              'virtual': virtual, 'fit': fit, 'name': name,
               'hostname': old['hostname'] if old else 'mac-share-' + secrets.token_hex(5) + '.local',
               'transport': 'legacy-vnc', 'accepted_unencrypted': True})
     with reserve(network['address'], config['port']):
@@ -178,6 +181,8 @@ def status(paths):
     if paths.settings.is_file():
         config = settings(paths)
         state['selection'] = {k: config[k] for k in ('interface', 'subnet', 'output', 'port', 'virtual', 'hostname')}
+        if config.get('fit'):
+            state['selection']['fit'] = True
     if state.get('ActiveState') == 'active' and (paths.runtime / 'ready.json').exists():
         state['endpoint'] = json.loads(read_private(paths.runtime / 'ready.json'))
     return state
@@ -263,7 +268,9 @@ def start_sharing(paths):
         raise Error('Sharing did not become ready. Run status and journalctl --user -u ' + UNIT)
 
 
-def display_label(virtual):
+def display_label(virtual, fit=False):
+    if fit:
+        return f'Fit receiving screen (fallback {virtual[0]}x{virtual[1]})'
     return f'Temporary desktop {virtual[0]}x{virtual[1]} (scale 1)' if virtual else 'Normal laptop desktop'
 
 
@@ -271,12 +278,12 @@ def display_guide():
     return (ROOT / 'display-guide.txt').read_text()
 
 
-def change_display(paths, virtual):
+def change_display(paths, virtual, fit=False):
     # The menu itself holds no lock; start/stop remain available while reading help.
     with lock(paths):
         old = settings(paths)
-        updated = validate_settings(dict(old, virtual=virtual))
-        if old['virtual'] == virtual:
+        updated = validate_settings(dict(old, virtual=virtual, fit=fit))
+        if old['virtual'] == virtual and old.get('fit', False) == fit:
             return 'That display mode is already selected.'
         if not (sys.stdin.isatty() and sys.stdout.isatty()):
             raise Error('Changing display mode requires an interactive terminal.')
@@ -284,7 +291,7 @@ def change_display(paths, virtual):
         verify_hooks(paths)
         password(paths)
         was_active = active()
-        print('Selected: ' + display_label(virtual))
+        print('Selected: ' + display_label(virtual, fit))
         if virtual:
             print('The laptop will mirror this desktop while sharing. Stop restores its normal layout.')
         if was_active:
@@ -333,12 +340,12 @@ def display_menu(paths):
         if os.environ.get('TERM', '') not in ('', 'dumb'):
             print('\033[2J\033[H', end='')
         print('Mac Native Screenshare — Display\n')
-        print('Selected: ' + (display_label(config['virtual']) if config else 'Run mac-native-screenshare setup first.'))
+        print('Selected: ' + (display_label(config['virtual'], config.get('fit')) if config else 'Run mac-native-screenshare setup first.'))
         print('Temporary mode mirrors onto the laptop while sharing; stop restores its normal layout.\n')
         if show_guide:
             print(display_guide())
         print('1  Normal laptop desktop\n2  Temporary 1920x1200\n3  Temporary 2560x1600\n'
-              '4  Temporary 3840x2160\n5  Custom temporary resolution')
+              '4  Temporary 3840x2160\n5  Custom temporary resolution\n6  Fit receiving screen (1920x1200 fallback)')
         print(('h  Hide' if show_guide else 'h  Show') + ' display instructions\nq  Close menu')
         if message:
             print('\n' + message)
@@ -350,11 +357,14 @@ def display_menu(paths):
                 show_guide = not show_guide
                 message = ''
                 continue
-            if choice not in (*presets, '5'):
-                message = 'Choose 1–5, h, or q.'
+            if choice not in (*presets, '5', '6'):
+                message = 'Choose 1–6, h, or q.'
                 continue
             if not config:
                 message = 'Run mac-native-screenshare setup first; the guide is available with h.'
+                continue
+            if choice == '6':
+                message = change_display(paths, [1920, 1200], fit=True)
                 continue
             virtual = presets.get(choice)
             if choice == '5':
@@ -385,6 +395,8 @@ def main():
     setup.add_argument('--name')
     display = setup.add_mutually_exclusive_group()
     display.add_argument('--virtual', metavar='WIDTHxHEIGHT')
+    display.add_argument('--fit', nargs='?', const='1920x1200', metavar='WIDTHxHEIGHT',
+                         help='Follow viewer size with an optional fallback (default 1920x1200)')
     display.add_argument('--physical', action='store_true')
     setup.add_argument('--accept-unencrypted', action='store_true')
     setup.add_argument('--skip-firewall', action='store_true', help='Print firewall guidance without prompting to apply a rule')
