@@ -1,3 +1,12 @@
+# Revision 9 verification
+
+Built December 13, 2026 from integration commit `606de76883106432d8b30d2b3c4ea43974325e57`. See sources.json for the two dependency snapshots. The outer recipe applies the private library path patch and the integration snapshot's WayVNC fit patch.
+
+The build ran offline in the project's isolated Arch build root with generic paths. Meson and Ninja are provided separately there. The build skipped package database dependency checks inside that root. Pacman separately verified runtime dependencies on the development host. This is an unsigned x86-64 alpha.
+
+All seven native suites, 88 Python tests, Lua checks and shell syntax checks passed. The extracted source bundle passed makepkg checksum verification. The binary passed archive, private library, ownership and layout checks. Temporary pacman roots passed fresh installation, revision 8 to 9 upgrade and removal. These tests disable live transaction hooks. Separate package lifecycle tests exercise their logic.
+
+The local trial delivered full frames at 1920×1200 and 1600×1000, restored the original physical display and workspaces, and received a positive Mac viewer report. The packaged display and session modules match the trial. The trial used a development build. The final package has not been installed on the second computer. Automatic resizing depends on the viewer sending supported requests.
 # 0.1.0alpha2-8 desktop dependency update
 
 Verified December 12, 2026. Arch's Hyprland 0.57.2-2 binary passed `--verify-config` with the stock Omarchy 4.6.1-1 Lua configuration in a temporary home. The test inserted the package's managed hooks, enabled shortcut translation, asserted that bindings were registered, and loaded generated virtual monitor and scale-2 mirror rules. Removing the managed blocks restored the original configuration. A deliberately failing Lua assertion confirmed that the verifier reported errors. Live capture, input, and display switching on the upgraded desktop still need a Mac client check.

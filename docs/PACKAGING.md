@@ -1,27 +1,29 @@
 # Build the experimental Arch package
 
-The current recipe builds `mac-native-screenshare 0.1.0alpha2-8` for `x86_64`. This revision admits the Omarchy 4.6.1 and Hyprland 0.57.2 upgrade. See [RELEASE_SCOPE.md](RELEASE_SCOPE.md) for the compatibility checks and [USAGE.md](USAGE.md) for setup, service controls, and upgrade behavior.
+The current recipe builds `mac-native-screenshare 0.1.0alpha2-9` for `x86_64`. Revision 9 adds Fit receiving screen. See [RELEASE_SCOPE.md](RELEASE_SCOPE.md) for the compatibility checks and [USAGE.md](USAGE.md) for setup, service controls, and upgrade behavior.
+
+For a first contribution, see [Getting into Omarchy’s package installer](OMARCHY-PACKAGES.md).
 
 ## Source and recipe layout
 
 The recipe lives in [packaging/arch/PKGBUILD](../packaging/arch/PKGBUILD), with package metadata in `.SRCINFO`. [sources.json](../packaging/arch/sources.json) pins the integration, NeatVNC, and WayVNC Git commits and the SHA256 of each deterministic source archive. All `source` entries have real SHA256 checksums; none use `SKIP`.
 
-The integration source is pinned to the commit implementing setup, service controls, recovery, and transaction cleanup. Later packaging/documentation commits do not silently change that source snapshot. NeatVNC retains its previous pin; WayVNC adds an idle keyboard-map update command and refreshes the virtual input resource for desktop input methods. The recipe applies a small, checksum-verified Meson patch to WayVNC solely to set the installed binaries' private library search path.
+The integration source is pinned to the commit implementing setup, service controls, recovery, and transaction cleanup. Later packaging/documentation commits do not silently change that source snapshot. NeatVNC retains its previous pin; WayVNC adds an idle keyboard-map update command and refreshes the virtual input resource for desktop input methods. The recipe applies `wayvnc-fit.patch` from the integration snapshot to forward authenticated viewer events to the supervisor. It also applies a Meson patch to WayVNC solely to set the installed binaries' private library search path.
 
 Maintainer exports are made from local Git checkouts. Release users can instead use the complete source bundle, which contains all three source snapshots. Authentication tokens are not put in download URLs or a `PKGBUILD`. The export helper reads the named Git commits, not uncommitted working-tree contents, and verifies their archive hashes before writing a new build directory. It refuses to overwrite a nonempty directory.
 
 ## Rebuild from the complete source bundle
 
-Download `mac-native-screenshare-0.1.0alpha2-8.src.tar.gz` and `SHA256SUMS` from the [release page](https://github.com/LoFenk/mac-native-screenshare/releases). The bundle includes all three pinned source snapshots.
+Download `mac-native-screenshare-0.1.0alpha2-9.src.tar.gz` and `SHA256SUMS` from the [release page](https://github.com/LoFenk/mac-native-screenshare/releases). The bundle includes all three pinned source snapshots.
 
 ```bash
 sha256sum -c SHA256SUMS --ignore-missing
 mkdir rebuild
-bsdtar -xf mac-native-screenshare-0.1.0alpha2-8.src.tar.gz -C rebuild
+bsdtar -xf mac-native-screenshare-0.1.0alpha2-9.src.tar.gz -C rebuild
 cd rebuild/mac-native-screenshare
 makepkg --verifysource
 makepkg
-python verify-package.py --package ./mac-native-screenshare-0.1.0alpha2-8-x86_64.pkg.tar.zst
+python verify-package.py --package ./mac-native-screenshare-0.1.0alpha2-9-x86_64.pkg.tar.zst
 ```
 
 Install the declared build dependencies before running `makepkg`. Source verification and compilation then use the attached snapshots without fetching private Git repositories. The integration snapshot, recipe, and checksum manifest are versioned together. GitHub's automatic source archives alone do not contain the dependency snapshots.
@@ -37,7 +39,7 @@ Restore the three-repository workspace using [RECOVERY.md](RECOVERY.md). From it
 cd package-build/0.1.0alpha2
 makepkg
 /usr/bin/python3 verify-package.py \
-  --package ./mac-native-screenshare-0.1.0alpha2-8-x86_64.pkg.tar.zst
+  --package ./mac-native-screenshare-0.1.0alpha2-9-x86_64.pkg.tar.zst
 ```
 
 Use a new output directory for a fresh build. The builder needs Arch's `base-devel` and the runtime/build/check dependencies declared in the recipe, including Meson 1.12 or newer and Ninja. `makepkg` does not install anything unless explicitly invoked with install/dependency-install options, which the commands above omit.
