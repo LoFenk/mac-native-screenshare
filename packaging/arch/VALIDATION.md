@@ -4,6 +4,8 @@ Verified December 12, 2026. Arch's Hyprland 0.57.2-2 binary passed `--verify-con
 
 The isolated build passed all seven native test suites, 85 Python tests, and the Lua and shell checks. The binary passed archive verification and a temporary-root revision 7 to 8 upgrade and removal. The source bundle passed offline checksum verification. Pacman resolved the full upgrade to Omarchy 4.6.1-1 and Hyprland 0.57.2-2 against a copy of the host database with revision 8 installed.
 
+The development host upgraded from revision 7 to 8 through pacman. Sharing restarted and the package health check passed on Omarchy 4.0.4 and Hyprland 0.56.2. All 45 installed files passed integrity checks. The installed package also passed the full system upgrade dependency preview.
+
 # 0.1.0alpha2-5 custom passwords
 
 Validated September 17, 2026. `reset-password [PASSWORD]` now accepts a chosen 1–8-character printable ASCII password while sharing is stopped; omission still generates an eight-character credential. Initial setup generates a credential and repeated setup preserves it.

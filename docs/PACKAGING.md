@@ -12,16 +12,16 @@ Maintainer exports are made from local Git checkouts. Release users can instead 
 
 ## Rebuild from the complete source bundle
 
-For the published revision 7, download `mac-native-screenshare-0.1.0alpha2-7.src.tar.gz` and `SHA256SUMS` from the [release page](https://github.com/LoFenk/mac-native-screenshare/releases). For a local revision 8 build, use the maintainer export below.
+Download `mac-native-screenshare-0.1.0alpha2-8.src.tar.gz` and `SHA256SUMS` from the [release page](https://github.com/LoFenk/mac-native-screenshare/releases). The bundle includes all three pinned source snapshots.
 
 ```bash
 sha256sum -c SHA256SUMS --ignore-missing
 mkdir rebuild
-bsdtar -xf mac-native-screenshare-0.1.0alpha2-7.src.tar.gz -C rebuild
+bsdtar -xf mac-native-screenshare-0.1.0alpha2-8.src.tar.gz -C rebuild
 cd rebuild/mac-native-screenshare
 makepkg --verifysource
 makepkg
-python verify-package.py --package ./mac-native-screenshare-0.1.0alpha2-7-x86_64.pkg.tar.zst
+python verify-package.py --package ./mac-native-screenshare-0.1.0alpha2-8-x86_64.pkg.tar.zst
 ```
 
 Install the declared build dependencies before running `makepkg`. Source verification and compilation then use the attached snapshots without fetching private Git repositories. The integration snapshot, recipe, and checksum manifest are versioned together. GitHub's automatic source archives alone do not contain the dependency snapshots.
