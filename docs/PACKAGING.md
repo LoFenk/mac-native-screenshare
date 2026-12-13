@@ -1,6 +1,6 @@
 # Build the experimental Arch package
 
-The current recipe builds `mac-native-screenshare`, version `0.1.0alpha2-7`, for `x86_64`, adding live system keyboard synchronization and default terminal Option+Up. It targets the environment in [RELEASE_SCOPE.md](RELEASE_SCOPE.md). Installation leaves sharing disabled. The package installs a user unit and upgrade/removal hooks, but does not enable startup, create credentials, change firewall rules, or edit desktop configuration. Explicit setup and controls are documented in [USAGE.md](USAGE.md).
+The current recipe builds `mac-native-screenshare 0.1.0alpha2-8` for `x86_64`. This revision admits the Omarchy 4.6.1 and Hyprland 0.57.2 upgrade. See [RELEASE_SCOPE.md](RELEASE_SCOPE.md) for the compatibility checks and [USAGE.md](USAGE.md) for setup, service controls, and upgrade behavior.
 
 ## Source and recipe layout
 
@@ -12,7 +12,7 @@ Maintainer exports are made from local Git checkouts. Release users can instead 
 
 ## Rebuild from the complete source bundle
 
-Download `mac-native-screenshare-0.1.0alpha2-7.src.tar.gz` and `SHA256SUMS` from the [release page](https://github.com/LoFenk/mac-native-screenshare/releases). The separate dependency repositories are not needed after downloading this bundle.
+For the published revision 7, download `mac-native-screenshare-0.1.0alpha2-7.src.tar.gz` and `SHA256SUMS` from the [release page](https://github.com/LoFenk/mac-native-screenshare/releases). For a local revision 8 build, use the maintainer export below.
 
 ```bash
 sha256sum -c SHA256SUMS --ignore-missing
@@ -37,7 +37,7 @@ Restore the three-repository workspace using [RECOVERY.md](RECOVERY.md). From it
 cd package-build/0.1.0alpha2
 makepkg
 /usr/bin/python3 verify-package.py \
-  --package ./mac-native-screenshare-0.1.0alpha2-7-x86_64.pkg.tar.zst
+  --package ./mac-native-screenshare-0.1.0alpha2-8-x86_64.pkg.tar.zst
 ```
 
 Use a new output directory for a fresh build. The builder needs Arch's `base-devel` and the runtime/build/check dependencies declared in the recipe, including Meson 1.12 or newer and Ninja. `makepkg` does not install anything unless explicitly invoked with install/dependency-install options, which the commands above omit.

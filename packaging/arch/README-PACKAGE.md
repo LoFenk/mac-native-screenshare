@@ -1,6 +1,6 @@
 # Mac Native Screenshare developer package
 
-Version 0.1.0alpha2-7 is an experimental add-on for x86-64 Omarchy 4.0 / Hyprland 0.56. Setup and service lifecycle are implemented. A second-host Mac connection at scale 2 has been reported; full acceptance remains pending.
+Version 0.1.0alpha2-8 allows Omarchy 4.0.3 through 4.6.x and Hyprland 0.56.2 through 0.57.x on x86-64. Hyprland 0.57.2 passed configuration verification with the add-on hooks and Omarchy 4.6.1 defaults. Live Mac screen sharing on that combination still needs testing.
 
 Revision 7 follows system keyboard layout changes, accepts composed Mac accents, and provides terminal Option+Up by default. Live keyboard changes wait for key release and do not disconnect the viewer. An idle virtual keyboard is refreshed on a layout change so active desktop input methods receive the new map. No personal keyboard overrides are required.
 
@@ -15,8 +15,8 @@ The package contains private modified WayVNC/NeatVNC components, a `mac-native-s
 On a supported host with the declared dependencies available:
 
 ```bash
-pacman -Qip ./mac-native-screenshare-0.1.0alpha2-7-x86_64.pkg.tar.zst
-sudo pacman -U ./mac-native-screenshare-0.1.0alpha2-7-x86_64.pkg.tar.zst
+pacman -Qip ./mac-native-screenshare-0.1.0alpha2-8-x86_64.pkg.tar.zst
+sudo pacman -U ./mac-native-screenshare-0.1.0alpha2-8-x86_64.pkg.tar.zst
 mac-native-screenshare setup
 mac-native-screenshare password
 mac-native-screenshare start

@@ -1,3 +1,9 @@
+# 0.1.0alpha2-8 desktop dependency update
+
+Verified December 12, 2026. Arch's Hyprland 0.57.2-2 binary passed `--verify-config` with the stock Omarchy 4.6.1-1 Lua configuration in a temporary home. The test inserted the package's managed hooks, enabled shortcut translation, asserted that bindings were registered, and loaded generated virtual monitor and scale-2 mirror rules. Removing the managed blocks restored the original configuration. A deliberately failing Lua assertion confirmed that the verifier reported errors. Live capture, input, and display switching on the upgraded desktop still need a Mac client check.
+
+The isolated build passed all seven native test suites, 85 Python tests, and the Lua and shell checks. The binary passed archive verification and a temporary-root revision 7 to 8 upgrade and removal. The source bundle passed offline checksum verification. Pacman resolved the full upgrade to Omarchy 4.6.1-1 and Hyprland 0.57.2-2 against a copy of the host database with revision 8 installed.
+
 # 0.1.0alpha2-5 custom passwords
 
 Validated September 17, 2026. `reset-password [PASSWORD]` now accepts a chosen 1–8-character printable ASCII password while sharing is stopped; omission still generates an eight-character credential. Initial setup generates a credential and repeated setup preserves it.

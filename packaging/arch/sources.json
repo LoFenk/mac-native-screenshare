@@ -2,17 +2,17 @@
   "schema": 1,
   "package": "mac-native-screenshare",
   "version": "0.1.0alpha2",
-  "release": 7,
-  "source_date_epoch": 1789663343,
+  "release": 8,
+  "source_date_epoch": 1797124207,
   "sources": [
     {
       "name": "integration",
       "directory": "mac-native-screenshare",
       "prefix": "integration",
       "repository": "https://github.com/LoFenk/mac-native-screenshare.git",
-      "commit": "2d8e8592f0ec6a14a81357aabeef39561ee24d3e",
-      "archive": "integration-2d8e8592f0ec6a14a81357aabeef39561ee24d3e.tar.gz",
-      "sha256": "c1ae8c80e8c9419f6f120dd2d55a91a1483d0ad0557c62aca2c906025befff4c"
+      "commit": "f440e83833899834e425b286a616078c1a693b7d",
+      "archive": "integration-f440e83833899834e425b286a616078c1a693b7d.tar.gz",
+      "sha256": "9ea865c298b9979c506069243496428d768f641b0c7003395634d54736a08118"
     },
     {
       "name": "neatvnc",
