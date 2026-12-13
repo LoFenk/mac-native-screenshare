@@ -6,8 +6,8 @@ This is an experimental developer preview. Setup, service enablement, reboot ord
 
 | Area | Initial target and evidence |
 | --- | --- |
-| Host | Arch Linux x86-64 running Omarchy 4.0.x; development baseline Omarchy 4.0.3-1 |
-| Desktop | Logged-in Hyprland session using the Omarchy Lua configuration; baseline Hyprland 0.56.2-2, initial target 0.56.x |
+| Host | Arch Linux x86-64, Omarchy 4.0.3 through 4.6.x |
+| Desktop | Logged-in Hyprland session using the Omarchy Lua configuration, Hyprland 0.56.2 through 0.57.x |
 | Client | Apple's built-in Screen Sharing on macOS Tahoe 26.x; the prototype user's reported version was 26.6.2, not independently inspected |
 | Network | One explicitly selected NetworkManager IPv4 connection on the same trusted private LAN as the Mac; local mDNS discovery must be available |
 | Displays | One physical output, initially unmirrored, at scale 1 or 2 and position 0,0; optional single scale-1 virtual output for viewer sizing |
@@ -15,7 +15,7 @@ This is an experimental developer preview. Setup, service enablement, reboot ord
 
 Package revision 3 adds scale-2 setup, physical capture guards, and scale preservation through virtual staging, mirroring, and recovery. The regression tests simulate the compositor and execute generated monitor rules in Lua; a successful Mac connection at scale 2 has since been reported after applying the scoped firewall rule; pointer accuracy and virtual-display acceptance remain pending.
 
-These are release targets, not claims that every version in a range has been tested. Package dependencies bound the Omarchy and Hyprland versions to the initial target families. New host versions, other Macs, and other layouts need explicit compatibility testing.
+Revision 8 extends the package bounds for the upgrade from Omarchy 4.0.4 to 4.6.1. Hyprland 0.57.2 passed configuration verification with the 4.6.1 defaults, translated keyboard bindings, and virtual display rules. The live keyboard tests used Hyprland 0.56.2. A Mac client still needs to confirm capture, keyboard input, and display switching on the upgraded desktop.
 
 ## Intended user-visible behavior
 
